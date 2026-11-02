@@ -11,6 +11,7 @@ import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { z } from "zod";
 import { AuthHandler } from "./auth-handler";
 import { Garmin, GarminError } from "./garmin";
+import { secret } from "./secrets";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -114,7 +115,7 @@ function createServer() {
 	const props = getMcpAuthContext()?.props as { owner?: boolean } | undefined;
 	if (!props?.owner) return server;
 
-	const g = new Garmin(env.OAUTH_KV, env.GARMIN_API_KEY);
+	const g = new Garmin(env.OAUTH_KV, secret(env, "GARMIN_API_KEY"));
 
 	/** Register a read-only tool whose handler returns data (errors become tool errors). */
 	const tool = <S extends z.ZodObject<any>>(

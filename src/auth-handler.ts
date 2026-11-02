@@ -5,6 +5,7 @@
  */
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
+import { secret } from "./secrets";
 import {
 	createOAuthState,
 	generateCSRFProtection,
@@ -26,7 +27,7 @@ const PASSPHRASE_HTML = `
 </label>`;
 
 app.get("/authorize", async (c) => {
-	if (!c.env.OWNER_SECRET) return htmlMessage("This server isn't set up yet: the OWNER_SECRET secret is missing.", 503);
+	if (!secret(c.env, "OWNER_SECRET")) return htmlMessage("This server isn't set up yet: the OWNER_SECRET secret is missing.", 503);
 
 	let oauthReqInfo: AuthRequest;
 	try {
@@ -57,7 +58,7 @@ app.post("/authorize", async (c) => {
 		const form = await c.req.raw.formData();
 		const { clearCookie } = validateCSRFToken(form, c.req.raw);
 
-		if (!(await safeEqual(String(form.get("passphrase") ?? ""), c.env.OWNER_SECRET ?? ""))) {
+		if (!(await safeEqual(String(form.get("passphrase") ?? ""), secret(c.env, "OWNER_SECRET") ?? ""))) {
 			await new Promise((r) => setTimeout(r, 1500)); // slow down guessing
 			return htmlMessage("Wrong passphrase. Go back and try again.", 403);
 		}
