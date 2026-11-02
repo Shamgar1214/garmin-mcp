@@ -1,0 +1,29 @@
+/**
+ * Wrangler config for the personal Garmin Connect MCP server.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "garmin-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  // OAuth state + Claude's grant, and the Garmin tokens (key garmin:tokens).
+  // Auto-created on the first deploy; pin the id here afterwards so it never changes.
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV" }
+  ],
+
+  "vars": {
+    // Used to decide what "today" means.
+    "TIME_ZONE": "America/New_York"
+  },
+
+  "observability": { "enabled": true },
+  "dev": { "port": 8789 }
+
+  /**
+   * One secret, set in the Cloudflare dashboard (Worker → Settings → Variables and Secrets):
+   *   OWNER_SECRET — long random passphrase. Approves Claude's connection and authorizes token uploads.
+   */
+}
