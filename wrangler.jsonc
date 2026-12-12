@@ -19,6 +19,11 @@
     "TIME_ZONE": "America/New_York"
   },
 
+  // Values for preview builds of non-production branches (Workers Builds runs `wrangler preview` there).
+  "previews": {
+    "vars": { "TIME_ZONE": "America/New_York" }
+  },
+
   "observability": { "enabled": true },
   "dev": { "port": 8789 }
 
