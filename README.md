@@ -1,51 +1,49 @@
 # garmin-mcp
 
-Personal, **read-only** remote MCP server that lets Claude read your Garmin Connect health and
-activity data through Garmin's official **Connect Personal API** (launched October 2026).
+A remote [Model Context Protocol](https://modelcontextprotocol.io) server that gives Claude **read-only** access to Garmin Connect health and activity data, through Garmin's official Connect Personal API. It runs as a single Cloudflare Worker.
+
+Ask Claude "how did I sleep this week compared with last month?" or "what was my HRV trend before that race?" and it pulls the numbers itself.
+
+<!-- Screenshot: add docs/screenshot.png showing Claude answering a sleep/HRV question with this connector, then replace this comment with ![Claude using garmin-mcp](docs/screenshot.png) -->
+
+## Architecture
 
 ```
-Claude --(OAuth 2.1, owner passphrase)--> this Worker --(Personal API key -> 24 h bearer)--> personal.connectapi.garmin.com
+Claude ──(MCP over HTTP, OAuth 2.1)──► Cloudflare Worker ──(API key → 24 h bearer)──► Garmin Connect Personal API
+                                          │
+                                          └── Workers KV: OAuth grants, cached bearer token
 ```
 
-Same deploy pattern as `outlook-onedrive-mcp`: pushing to `main` auto-deploys through Cloudflare Workers Builds.
+- **Transport**: MCP streamable HTTP served by `agents/mcp`, with tools defined on the official `@modelcontextprotocol/server` SDK and validated with Zod.
+- **Auth to the client**: `@cloudflare/workers-oauth-provider` implements OAuth 2.1 with dynamic client registration, so Claude can add it as a custom connector. The consent page is gated by an owner passphrase (constant-time compare, CSRF token, single-use state).
+- **Auth to Garmin**: the long-lived Personal API key is exchanged for a short-lived JWT bearer, cached in KV until shortly before it expires and refreshed once on a 401.
+- **Response shaping**: Garmin returns large per-minute arrays and null-padded objects. Tools trim those by default so replies stay small enough for a model's context, with a `detail: true` option for the raw series.
+- **Safety**: every tool is annotated `readOnlyHint`; there is no write path to Garmin.
 
-## Setup
+## Tools
 
-1. **Garmin key**: sign in at <https://connect.garmin.com/app/settings/personalApiToken>, choose **Create Key**,
-   accept the terms, pick an expiry (30 days to 1 year) and copy the key. It is shown only once.
-2. **Cloudflare**: Workers & Pages → Create → Import a repository → this repo. After the first deploy, in
-   Worker → Settings → Variables and Secrets add two **secrets**:
-   - `GARMIN_API_KEY`: the key from step 1
-   - `OWNER_SECRET`: a long random passphrase you'll type once when connecting Claude
-3. **Claude**: Settings → Connectors → Add custom connector → `https://garmin-mcp.<your-subdomain>.workers.dev/mcp`.
-   Approve with the passphrase.
-4. Pin the auto-created KV namespace id in `wrangler.jsonc` (Workers & Pages → KV) so it never changes.
-
-## Tools (all read-only)
-
-| Tool | What |
+| Tool | Returns |
 |---|---|
-| `garmin_status` | Checks the key works; profile settings |
-| `day_overview` | Daily summary + sleep + HRV + SpO2 for one date |
-| `daily_summaries` | Daily summaries over a range (≤ 366 days): trends |
-| `sleep` | One night in full, or per-night summaries (≤ 31) |
-| `hrv` | One night, or daily HRV over a range (≤ 31) |
-| `body_battery` | Daily reports (≤ 31) |
-| `stress_trend`, `steps_trend` | Daily stats (≤ 28) |
-| `heart_rate`, `spo2` | One day |
-| `list_activities`, `get_activity` | Activities and their detail |
-| `wellness_activities` | Wellness activity summaries (≤ 31) |
-| `body_and_nutrition` | Weight, weight goals, hydration, food logs |
-| `fitness_profile` | Fitness age, HR zones |
-| `garmin_api_get` | GET any other Personal API path |
+| `garmin_status` | Connection check and profile settings |
+| `day_overview` | One day: summary, sleep, HRV and SpO2 together |
+| `daily_summaries` | Daily summaries over a range (up to a year) |
+| `sleep`, `hrv` | One night in full, or per-night summaries over a range |
+| `body_battery`, `stress_trend`, `steps_trend` | Daily trends |
+| `heart_rate`, `spo2` | One day's detail |
+| `list_activities`, `get_activity` | Workouts and their detail |
+| `wellness_activities`, `body_and_nutrition`, `fitness_profile` | Wellness, weight, hydration, food logs, HR zones |
+| `garmin_api_get` | Escape hatch: GET any other Personal API path |
 
-Large per-minute time series are omitted unless a tool is called with `detail: true`.
+## Deploy your own
 
-## Notes
+1. In Garmin Connect, create a Personal API key (Settings → Personal API Token).
+2. Deploy the Worker: `npm install && npx wrangler deploy` (or import the repo in Cloudflare Workers Builds). Wrangler creates the KV namespace on first deploy; pin its id in `wrangler.jsonc` afterwards.
+3. Add two secrets: `npx wrangler secret put GARMIN_API_KEY` and `npx wrangler secret put OWNER_SECRET` (a long random passphrase).
+4. Set `TIME_ZONE` in `wrangler.jsonc` to your own.
+5. In Claude, add a custom connector pointing at `https://garmin-mcp.<your-subdomain>.workers.dev/mcp` and approve it with the passphrase.
 
-- **Key expiry**: Garmin emails about a week before the key expires. Create a new one (that deletes the
-  old) and replace `GARMIN_API_KEY`. Until then, tools report that the key was rejected.
-- Garmin's terms: the key is for your own use with tools you run yourself; don't share it.
-- Endpoints mirror Garmin's official client, <https://github.com/garmin/connect-personal-api-python>.
-  Swagger: <https://developer.garmin.com/gc-developer-program/personal/swagger-docs/>.
-- Training readiness, training status and respiration aren't in the Personal API (as of Nov 2026).
+Garmin keys expire (30 days to a year); when one does, create a new key and replace the secret. The key is for your own use with tools you run yourself, per Garmin's terms.
+
+## Stack
+
+TypeScript · Cloudflare Workers · Workers KV · Hono · MCP SDK · OAuth 2.1 · Zod
