@@ -11,6 +11,7 @@ import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { z } from "zod";
 import { AuthHandler } from "./auth-handler";
 import { Garmin, GarminError } from "./garmin";
+import { ICON_URL } from "./icon";
 import { secret } from "./secrets";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: true } as const;
@@ -111,7 +112,12 @@ async function soft<T>(p: Promise<T>): Promise<T | { error: string }> {
 // ---------------------------------------------------------------------------
 
 function createServer() {
-	const server = new McpServer({ name: "Personal Garmin Connect", version: "0.2.0" });
+	const server = new McpServer({
+		name: "Personal Garmin Connect",
+		version: "0.2.0",
+		// Shown next to this connector in Claude's connector list.
+		icons: [{ src: ICON_URL, mimeType: "image/png", sizes: ["256x256"] }],
+	});
 	const props = getMcpAuthContext()?.props as { owner?: boolean } | undefined;
 	if (!props?.owner) return server;
 

@@ -499,6 +499,7 @@ export function renderApprovalDialog(request: Request, options: ApprovalDialogOp
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>${clientName} | Authorization Request</title>
+        <link rel="icon" type="image/png" href="/icon.png">
         <style>
           :root {
             --primary-color: #0070f3;

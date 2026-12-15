@@ -5,6 +5,7 @@
  */
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
+import { FAVICON_ICO, ICON_PNG } from "./icon";
 import { secret } from "./secrets";
 import {
 	createOAuthState,
@@ -18,6 +19,18 @@ import {
 const app = new Hono<{ Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } }>();
 
 app.get("/", (c) => c.text("Personal Garmin Connect MCP server (read-only). Connect it from Claude at /mcp."));
+
+app.get("/icon.png", () =>
+	new Response(ICON_PNG, {
+		headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+	}),
+);
+
+app.get("/favicon.ico", () =>
+	new Response(FAVICON_ICO, {
+		headers: { "Content-Type": "image/x-icon", "Cache-Control": "public, max-age=86400" },
+	}),
+);
 
 const PASSPHRASE_HTML = `
 <label style="display:block;margin:16px 0">
@@ -104,6 +117,7 @@ async function safeEqual(a: string, b: string): Promise<boolean> {
 function htmlMessage(message: string, status: number) {
 	const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Garmin MCP</title>
+<link rel="icon" type="image/png" href="/icon.png">
 <body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 16px;line-height:1.5">
 <h1 style="font-size:1.2rem">Couldn't connect</h1><p>${sanitizeText(message)}</p></body>`;
 	return new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
