@@ -37,7 +37,7 @@ Claude ──(MCP over HTTP, OAuth 2.1)──► Cloudflare Worker ──(API ke
 ## Deploy your own
 
 1. In Garmin Connect, create a Personal API key (Settings → Personal API Token).
-2. Deploy the Worker: `npm install && npx wrangler deploy` (or import the repo in Cloudflare Workers Builds). Wrangler creates the KV namespace on first deploy; pin its id in `wrangler.jsonc` afterwards.
+2. Deploy the Worker: `npm install && npm run type-check && npx wrangler deploy` (or import the repo in Cloudflare Workers Builds). Wrangler creates the KV namespace on first deploy; pin its id in `wrangler.jsonc` afterwards.
 3. Add two secrets: `npx wrangler secret put GARMIN_API_KEY` and `npx wrangler secret put OWNER_SECRET` (a long random passphrase).
 4. Set `TIME_ZONE` in `wrangler.jsonc` to your own.
 5. In Claude, add a custom connector pointing at `https://garmin-mcp.<your-subdomain>.workers.dev/mcp` and approve it with the passphrase.
