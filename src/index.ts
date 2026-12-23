@@ -1,7 +1,7 @@
 /**
  * Personal Garmin Connect MCP server for Claude (read-only).
  *
- * Claude --(OAuth 2.1 via workers-oauth-provider, owner passphrase)--> this Worker
+ * Claude --(OAuth 2.1 via workers-oauth-provider, Microsoft via Cloudflare Access)--> this Worker
  * this Worker --(official Personal API key -> 24 h bearer token)--> personal.connectapi.garmin.com
  */
 import { env } from "cloudflare:workers";

@@ -15,7 +15,7 @@ Claude ──(MCP over HTTP, OAuth 2.1)──► Cloudflare Worker ──(API ke
 ```
 
 - **Transport**: MCP streamable HTTP served by `agents/mcp`, with tools defined on the official `@modelcontextprotocol/server` SDK and validated with Zod.
-- **Auth to the client**: `@cloudflare/workers-oauth-provider` implements OAuth 2.1 with dynamic client registration, so Claude can add it as a custom connector. The consent page is gated by an owner passphrase (constant-time compare, CSRF token, single-use state).
+- **Auth to the client**: `@cloudflare/workers-oauth-provider` implements OAuth 2.1 with dynamic client registration, so Claude can add it as a custom connector. The consent page is gated by Microsoft sign-in through Cloudflare Access (signed owner assertion, CSRF token, single-use state).
 - **Auth to Garmin**: the long-lived Personal API key is exchanged for a short-lived JWT bearer, cached in KV until shortly before it expires and refreshed once on a 401.
 - **Response shaping**: Garmin returns large per-minute arrays and null-padded objects. Tools trim those by default so replies stay small enough for a model's context, with a `detail: true` option for the raw series.
 - **Safety**: every tool is annotated `readOnlyHint`; there is no write path to Garmin.
@@ -38,9 +38,9 @@ Claude ──(MCP over HTTP, OAuth 2.1)──► Cloudflare Worker ──(API ke
 
 1. In Garmin Connect, create a Personal API key (Settings → Personal API Token).
 2. Deploy the Worker: `npm install && npm run type-check && npx wrangler deploy` (or import the repo in Cloudflare Workers Builds). Wrangler creates the KV namespace on first deploy; pin its id in `wrangler.jsonc` afterwards.
-3. Add two secrets: `npx wrangler secret put GARMIN_API_KEY` and `npx wrangler secret put OWNER_SECRET` (a long random passphrase).
+3. Configure GARMIN_API_KEY and protect /authorize with the linked owner Microsoft Access policy. The issuer and audience in src/auth-handler.ts must match this Access app.
 4. Set `TIME_ZONE` in `wrangler.jsonc` to your own.
-5. In Claude, add a custom connector pointing at `https://garmin-mcp.<your-subdomain>.workers.dev/mcp` and approve it with the passphrase.
+5. In Claude, add a custom connector pointing at `https://garmin-mcp.<your-subdomain>.workers.dev/mcp` and sign in with Microsoft and approve the connection.
 
 Garmin keys expire (30 days to a year); when one does, create a new key and replace the secret. The key is for your own use with tools you run yourself, per Garmin's terms.
 

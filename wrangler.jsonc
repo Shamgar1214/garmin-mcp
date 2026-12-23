@@ -11,7 +11,7 @@
   // OAuth state + Claude's grant, and the Garmin tokens (key garmin:tokens).
   // Auto-created on the first deploy; pin the id here afterwards so it never changes.
   "kv_namespaces": [
-    { "binding": "OAUTH_KV" }
+    { "binding": "OAUTH_KV", "id": "46dab36602264f0c95e9d3f143acb446" }
   ],
 
   "vars": {
@@ -27,8 +27,5 @@
   "observability": { "enabled": true },
   "dev": { "port": 8789 }
 
-  /**
-   * One secret, set in the Cloudflare dashboard (Worker → Settings → Variables and Secrets):
-   *   OWNER_SECRET — long random passphrase. Approves Claude's connection and authorizes token uploads.
-   */
+  // Keep the existing Garmin API key binding. Microsoft approval uses the Access app on /authorize.
 }

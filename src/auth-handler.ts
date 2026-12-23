@@ -1,12 +1,8 @@
-/**
- * Browser-facing routes.
- *  - /authorize: the consent screen Claude sends you to. Approving needs the owner passphrase
- *    (OWNER_SECRET). Garmin access itself uses the GARMIN_API_KEY secret, so there's no upstream sign-in.
- */
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import { FAVICON_ICO, ICON_PNG } from "./icon";
-import { secret } from "./secrets";
+
 import {
 	createOAuthState,
 	generateCSRFProtection,
@@ -32,16 +28,27 @@ app.get("/favicon.ico", () =>
 	}),
 );
 
-const PASSPHRASE_HTML = `
-<label style="display:block;margin:16px 0">
-  Owner passphrase:
-  <input type="password" name="passphrase" required autocomplete="current-password"
-         style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:8px">
-</label>`;
+// Check the signed Access assertion on both the approval form and submission.
+const issuer = "https://dry-hall-9d79.cloudflareaccess.com";
+const keys = createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer));
+app.use("/authorize", async (c, next) => {
+	const token = c.req.header("Cf-Access-Jwt-Assertion");
+	if (!token) return c.text("Microsoft sign-in required", 401);
+	try {
+		const { payload } = await jwtVerify(token, keys, {
+			issuer, audience: "9000a3ce77d2a5765f23d37a94599526bea69b7afdb802d43dafcb4ce89eae20",
+			algorithms: ["RS256"], requiredClaims: ["exp", "sub"],
+		});
+		if (payload.email !== "owner@chandelle-signin.invalid" || payload.common_name) {
+			return c.text("Owner account required", 403);
+		}
+	} catch {
+		return c.text("Could not verify Microsoft sign-in", 403);
+	}
+	await next();
+});
 
 app.get("/authorize", async (c) => {
-	if (!secret(c.env, "OWNER_SECRET")) return htmlMessage("This server isn't set up yet: the OWNER_SECRET secret is missing.", 503);
-
 	let oauthReqInfo: AuthRequest;
 	try {
 		oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
@@ -58,11 +65,11 @@ app.get("/authorize", async (c) => {
 		csrfToken,
 		server: {
 			name: "Personal Garmin Connect",
-			description: "Read-only access to your Garmin health and activity data. Enter the owner passphrase to approve.",
+			description: "Read-only access to your Garmin health and activity data. Signed in with Microsoft through Cloudflare Access.",
 		},
 		setCookie,
 		state: { stateToken },
-		extraFormHtml: PASSPHRASE_HTML,
+
 	});
 });
 
@@ -70,11 +77,6 @@ app.post("/authorize", async (c) => {
 	try {
 		const form = await c.req.raw.formData();
 		const { clearCookie } = validateCSRFToken(form, c.req.raw);
-
-		if (!(await safeEqual(String(form.get("passphrase") ?? ""), secret(c.env, "OWNER_SECRET") ?? ""))) {
-			await new Promise((r) => setTimeout(r, 1500)); // slow down guessing
-			return htmlMessage("Wrong passphrase. Go back and try again.", 403);
-		}
 
 		let stateToken: string | undefined;
 		try {
@@ -103,16 +105,6 @@ app.post("/authorize", async (c) => {
 		return c.text("Internal server error", 500);
 	}
 });
-
-async function safeEqual(a: string, b: string): Promise<boolean> {
-	if (!a || !b) return false;
-	const enc = new TextEncoder();
-	const [ha, hb] = await Promise.all([
-		crypto.subtle.digest("SHA-256", enc.encode(a)),
-		crypto.subtle.digest("SHA-256", enc.encode(b)),
-	]);
-	return (crypto.subtle as any).timingSafeEqual(ha, hb);
-}
 
 function htmlMessage(message: string, status: number) {
 	const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
