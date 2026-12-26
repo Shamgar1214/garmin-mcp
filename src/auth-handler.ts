@@ -1,3 +1,4 @@
+import { connectionStyle } from "./connection-style.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
@@ -110,7 +111,7 @@ function htmlMessage(message: string, status: number) {
 	const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Garmin MCP</title>
 <link rel="icon" type="image/png" href="/icon.png">
-<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 16px;line-height:1.5">
+${connectionStyle}<body>
 <h1 style="font-size:1.2rem">Couldn't connect</h1><p>${sanitizeText(message)}</p></body>`;
 	return new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
